@@ -7,14 +7,29 @@ import { BrandMark } from "@/components/app/brand-mark";
 import { Field } from "@/components/app/field";
 import { toast } from "sonner";
 import { ArrowLeft, MailOpen } from "lucide-react";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({ meta: [{ title: "Reset password — Smart Email Sender" }] }),
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const next = search["next"];
+    return typeof next === "string" ? { next } : {};
+  },
+  head: () => ({
+    meta: [
+      { title: "Reset password — Smart Email Sender" },
+      { name: "description", content: "Set a new password for Smart Email Sender." },
+      { property: "og:title", content: "Reset password — Smart Email Sender" },
+      { property: "og:description", content: "Set a new password for Smart Email Sender." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: ResetPage,
 });
 
 function ResetPage() {
   const navigate = useNavigate();
+  const { next: rawNext } = Route.useSearch();
   const [ready, setReady] = useState(false);
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -46,7 +61,7 @@ function ResetPage() {
       return;
     }
     toast.success("Password updated");
-    navigate({ to: "/dashboard" });
+    navigate({ href: rawNext ? oauthReturnPath(rawNext) : "/dashboard" });
   };
 
   return (
@@ -54,7 +69,7 @@ function ResetPage() {
       <div aria-hidden className="airmail h-2 shrink-0" />
       <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-6">
         <Button asChild variant="ghost" size="sm">
-          <Link to="/auth">
+          <Link to="/auth" search={rawNext ? { next: rawNext } : {}}>
             <ArrowLeft aria-hidden /> Back to sign in
           </Link>
         </Button>

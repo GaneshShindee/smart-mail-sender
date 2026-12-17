@@ -7,6 +7,8 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { IconButton } from "@/components/app/icon-button";
 import { NAV_GROUPS, findNavItem } from "@/lib/nav-items";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { useTheme } from "@/hooks/use-theme";
 
 const DETAIL_ROUTES = [
@@ -36,6 +38,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const group = item ? NAV_GROUPS.find((g) => g.id === item.group) : undefined;
   const nested = item && pathname !== item.url;
   const detailLabel = alias?.label ?? "Detail";
+
+  useWebMCP({
+    name: "get_current_page",
+    description: "Get the signed-in user's current Smart Email Sender page, with its visible section label.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    execute: (_args, { signal }) => runWebMCPTool("get_current_page", () => {
+      if (signal.aborted) throw new Error("This page request was canceled.");
+      const currentItem = findNavItem(pathname);
+      return `Current page: ${currentItem?.title ?? "Smart Email Sender"}${alias ? ` — ${detailLabel}` : ""}.`;
+    }),
+  });
 
   return (
     <SidebarProvider>

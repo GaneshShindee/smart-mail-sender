@@ -49,6 +49,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 
 const PAGE_SIZE = 25;
 
@@ -190,6 +192,22 @@ function HistoryPage() {
   });
   const rows = data?.rows ?? [];
   const total = data?.total ?? 0;
+
+  useWebMCP({
+    name: "read_campaign_list",
+    description: "Read the campaigns currently shown in Email History, respecting its search, status, and date filters.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: (_args, { signal }) => runWebMCPTool("read_campaign_list", () => {
+      if (signal.aborted) throw new Error("This history request was canceled.");
+      if (isLoading && !data) return "Campaigns are still loading.";
+      if (isError) throw new Error("Campaign history could not be loaded.");
+      if (!rows.length) return "No campaigns are shown in the current history view.";
+      return rows.slice(0, 25).map((campaign) =>
+        `${campaign.id}: ${campaign.subject} — ${campaign.status}; sent ${campaign.sent_at}; ${campaign.recipients} recipients; ${campaign.opened} recipients opened; ${campaign.resume_views} resume views; ${campaign.replied} replies.`,
+      ).join("\n");
+    }),
+  });
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const filtering =
     !!filters.search || filters.status !== "all" || !!filters.dateFrom || !!filters.dateTo;

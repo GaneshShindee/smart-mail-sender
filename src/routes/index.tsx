@@ -373,10 +373,10 @@ function Index() {
           </nav>
           <div className="flex shrink-0 items-center gap-2">
             <Button asChild size="sm" variant="outline">
-              <Link to="/auth">Sign in</Link>
+              <Link to="/auth" search={{}}>Sign in</Link>
             </Button>
             <Button asChild size="sm">
-              <Link to="/auth">Get started</Link>
+              <Link to="/auth" search={{}}>Get started</Link>
             </Button>
           </div>
         </div>
@@ -452,7 +452,7 @@ function Index() {
                     </p>
                     <div className="mt-8 flex flex-wrap items-center gap-3">
                       <Button asChild size="lg">
-                        <Link to="/auth">
+                        <Link to="/auth" search={{}}>
                           Post your first letter <ArrowRight className="nudge-x" aria-hidden />
                         </Link>
                       </Button>
@@ -704,12 +704,12 @@ function Index() {
               </div>
               <div className="flex flex-wrap gap-3 md:col-span-4 md:justify-end">
                 <Button asChild size="lg">
-                  <Link to="/auth">
+                  <Link to="/auth" search={{}}>
                     Create free account <ArrowRight className="nudge-x" aria-hidden />
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline">
-                  <Link to="/auth">Sign in</Link>
+                  <Link to="/auth" search={{}}>Sign in</Link>
                 </Button>
               </div>
             </div>
@@ -732,10 +732,10 @@ function Index() {
                 {l.label}
               </a>
             ))}
-            <Link to="/auth" className="decoration-2 underline-offset-4 hover:underline">
+            <Link to="/auth" search={{}} className="decoration-2 underline-offset-4 hover:underline">
               Sign in
             </Link>
-            <Link to="/auth" className="decoration-2 underline-offset-4 hover:underline">
+            <Link to="/auth" search={{}} className="decoration-2 underline-offset-4 hover:underline">
               Create account
             </Link>
           </nav>

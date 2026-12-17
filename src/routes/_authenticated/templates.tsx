@@ -24,6 +24,8 @@ import { useConfirm } from "@/components/app/confirm-dialog";
 import { extractVariables } from "@/lib/templating";
 import { AiBodyDialog } from "@/components/ai-body-dialog";
 import { cn } from "@/lib/utils";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 
 export const Route = createFileRoute("/_authenticated/templates")({
   head: () => ({ meta: [{ title: "My Templates — Smart Email Sender" }] }),
@@ -128,6 +130,24 @@ function TemplatesPage() {
 
   const templatesQ = useQuery({ queryKey: ["templates"], queryFn: () => listFn() });
   const { data, isLoading } = templatesQ;
+
+  useWebMCP({
+    name: "read_my_templates",
+    description: "Read the signed-in user's saved templates, including subjects, message bodies, and placeholders.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: (_args, { signal }) => runWebMCPTool("read_my_templates", () => {
+      if (signal.aborted) throw new Error("This template request was canceled.");
+      if (isLoading) return "Templates are still loading.";
+      if (templatesQ.isError) throw new Error("Templates could not be loaded.");
+      const mine = data ?? [];
+      if (tab !== "mine") throw new Error("Switch to My Templates before reading your saved templates.");
+      if (!mine.length) return "You do not have any saved templates yet.";
+      return mine.slice(0, 100).map((template) =>
+        `${template.id}: ${template.name}${template.is_default ? " (default)" : ""}\nSubject: ${template.subject}\nBody: ${template.body}`,
+      ).join("\n\n");
+    }),
+  });
   const { data: resumes } = useQuery({ queryKey: ["resumes"], queryFn: () => resumesFn() });
 
   const [editing, setEditing] = useState<Partial<Tpl> | null>(null);

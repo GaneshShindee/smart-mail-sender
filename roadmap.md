@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Add protected MCP and page-local agent tools; validate consent and sign-in return flow, then republish.
+- [ ] Republish the protected MCP and page-local agent tools so external clients receive the latest revision.
 
 - [x] Add Claude as an AI provider — verified in preview: dropdown lists Claude, key field renders, Lovable AI generation works signed-in
 - [x] Fix build errors blocking publish (router-core 1.171.34 installed)

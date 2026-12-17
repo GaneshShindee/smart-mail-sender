@@ -45,6 +45,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { defaultHistoryFilters, type HistoryFilters, type HistoryRecipientRow } from "@/lib/history-filters";
 import { BulkReplyDialog, type BulkReplyRecipient } from "@/components/bulk-reply-dialog";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 
 export const Route = createFileRoute("/_authenticated/campaigns/$id")({
   head: () => ({
@@ -160,6 +162,22 @@ function CampaignDetailsPage() {
   const rows = useMemo(() => (recipientData ?? []) as HistoryRecipientRow[], [recipientData]);
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const selectedRows = useMemo(() => rows.filter((r) => selected.has(r.id)), [rows, selected]);
+
+  useWebMCP({
+    name: "read_campaign_recipients",
+    description: "Read recipients and engagement currently visible for this campaign, respecting the page's active filters.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: (_args, { signal }) => runWebMCPTool("read_campaign_recipients", () => {
+      if (signal.aborted) throw new Error("This recipient request was canceled.");
+      if (campaignQuery.isLoading || loadingRecipients) return "Campaign recipients are still loading.";
+      if (campaignQuery.isError || recipientsError) throw new Error("Campaign recipients could not be loaded.");
+      if (!rows.length) return "No recipients are shown for this campaign with the current filters.";
+      return rows.slice(0, 100).map((recipient) =>
+        `${recipient.id}: ${recipient.name ?? recipient.email} <${recipient.email}> — ${recipient.status}; ${recipient.open_count} opens; ${recipient.pdf_view_count} resume views; ${recipient.has_reply ? "recipient replied" : "no tracked reply"}; ${recipient.user_reply_sent ? `${recipient.user_reply_count} replies sent` : "no replies sent"}; first opened ${recipient.first_opened_at ?? "never"}; last opened ${recipient.last_opened_at ?? "never"}.`,
+      ).join("\n");
+    }),
+  });
 
   const templateOptions = useMemo(
     () =>

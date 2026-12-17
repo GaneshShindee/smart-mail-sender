@@ -10,16 +10,33 @@ import { SegmentedControl } from "@/components/app/segmented-control";
 import { ArrowLeft, ArrowRight, KeyRound, LogIn, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
+import { oauthReturnPath } from "@/lib/oauth-return-path";
+
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const next = search["next"];
+    return typeof next === "string" ? { next } : {};
+  },
   // Redirect to dashboard if already authenticated
-  loader: async () => {
+  loader: async ({ location }) => {
     const { data } = await supabase.auth.getSession();
     if (data.session) {
-      return redirect({ to: "/dashboard" });
+      const requestedNext = new URLSearchParams(location.search).get("next");
+      const next = requestedNext ? oauthReturnPath(requestedNext) : "/dashboard";
+      return redirect({ href: next });
     }
     return null;
   },
-  head: () => ({ meta: [{ title: "Sign in — Smart Email Sender" }] }),
+  head: () => ({
+    meta: [
+      { title: "Sign in — Smart Email Sender" },
+      { name: "description", content: "Sign in securely to Smart Email Sender." },
+      { property: "og:title", content: "Sign in — Smart Email Sender" },
+      { property: "og:description", content: "Sign in securely to Smart Email Sender." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: AuthPage,
 });
 
@@ -36,6 +53,8 @@ const textLink =
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { next: rawNext } = Route.useSearch();
+  const next = rawNext ? oauthReturnPath(rawNext) : "/dashboard";
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
@@ -44,22 +63,43 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard" });
+      if (!data.session) return;
+      let destination = next;
+      try {
+        const pending = sessionStorage.getItem("oauth-return-path");
+        if (pending) {
+          sessionStorage.removeItem("oauth-return-path");
+          if (!rawNext) destination = oauthReturnPath(pending);
+        }
+      } catch {
+        // Continue to the validated URL parameter when browser storage is unavailable.
+      }
+      navigate({ href: destination, replace: true });
     });
-  }, [navigate]);
+  }, [navigate, next, rawNext]);
 
   const signIn = async () => {
     setLoading(true);
+    try {
+      if (next !== "/dashboard") sessionStorage.setItem("oauth-return-path", next);
+    } catch {
+      // The OAuth redirect can still return to the auth page if storage is blocked.
+    }
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin + "/auth",
+      redirect_uri: new URL(`/auth?next=${encodeURIComponent(next)}`, window.location.origin).href,
     });
     if (result.error) {
+      try {
+        sessionStorage.removeItem("oauth-return-path");
+      } catch {
+        // Continue showing the sign-in error when browser storage is unavailable.
+      }
       toast.error("Sign in failed", { description: String(result.error?.message ?? result.error) });
       setLoading(false);
       return;
     }
     if (result.redirected) return;
-    navigate({ to: "/dashboard" });
+    navigate({ href: next });
   };
 
   const submitEmail = async (e: React.FormEvent) => {
@@ -70,13 +110,13 @@ function AuthPage() {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-        navigate({ to: "/dashboard" });
+        navigate({ href: next });
       } else if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: window.location.origin + "/auth",
+            emailRedirectTo: new URL(`/auth${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`, window.location.origin).href,
             data: fullName ? { full_name: fullName } : undefined,
           },
         });
@@ -84,8 +124,9 @@ function AuthPage() {
         toast.success("Check your email to confirm your account.");
         setMode("signin");
       } else {
+        const resetPath = `/reset-password${rawNext ? `?next=${encodeURIComponent(next)}` : ""}`;
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: window.location.origin + "/reset-password",
+          redirectTo: new URL(resetPath, window.location.origin).href,
         });
         if (error) throw error;
         toast.success("Password reset email sent. Check your inbox.");
